@@ -19,6 +19,7 @@
 
 /****** Utility *********************************************************************/
 #include <samt/util/anyobj.h>   /* ANY_OBJECT                                       */
+#include <samt/util/asm.h>      /* asm helper                                       */
 
 /****** Game ************************************************************************/
 #include <samt/sonic/motion.h>  /* MOTION_CTRL                                      */
@@ -84,6 +85,7 @@ ___SetScreenHook(void)
 
 #define chCnkPList_p                FUNC_PTR(void, __cdecl, (Sint16*, Uint16), 0x0056D7C0)
 #define chAttrPList_p               FUNC_PTR(void, __cdecl, (Sint16*, Uint16), 0x0056D9F0)
+#define chSetTexture_p              0x0056D660
 
 static void
 chCnkPListHook(Sint16* plist, Uint16 vtype)
@@ -99,6 +101,51 @@ chAttrPListHook(Sint16* plist, Uint16 vtype)
     SetShaderType( SHADER_TYPE_MDL );
 
     chAttrPList_p(plist, vtype);
+}
+
+ASM_FUNC
+static void
+chSetTexture(Sint16 tid, Sint16 type)
+{
+    ASM_PUSH(      ASM_ESP(2+0) );
+    ASM_MOVE( ecx, ASM_ESP(1+1) );
+
+    ASM_CALL_R( edx, chSetTexture_p );
+
+    ASM_ESP_ADD( 1 );
+    ASM_RET( 0 );
+}
+
+static mt_hookinfo chSetTextureHookInfo[1];
+static void
+chSetTextureHook(Sint16 tid, Sint16 type)
+{
+    void rjSetAlphaMode_Alphatest( void );
+    void rjSetAlphaMode_Punchthrough( void );
+
+    if ( rjGetTextureSurface(tid & 0x1FFF)->Type == 14 )
+    {
+        rjSetAlphaMode(NJD_FBS_SA, NJD_FBD_ISA, RJ_ALPHA_PUNCHTHROUGH);
+    }
+    else // not 1 bit alpha
+    {
+        rjSetAlphaMode(NJD_FBS_SA, NJD_FBD_ISA, RJ_ALPHA_ALPHATEST);
+    }
+
+    mtHookInfoCall( chSetTextureHookInfo, chSetTexture(tid, type) );
+}
+
+ASM_FUNC
+static void
+___SetTextureHook(Sint16 tid, Sint16 type)
+{
+    ASM_PUSH( ASM_ESP(1+0) );
+    ASM_PUSH( ecx );
+
+    ASM_CALL( chSetTextureHook );
+
+    ASM_ESP_ADD( 2 );
+    ASM_RET( 0 );
 }
 
 #define ChaoUIElemStart_p           FUNC_PTR(void, __cdecl, (void), 0x00543CE0)
@@ -184,10 +231,12 @@ RF_NinjaInit(void)
 
 //  njPolygonCullingSize(0.05f);
 
-    /** Fix shader issues (mostly Chao world) **/
+    /** Fix chCnk and other Chao draw issues **/
 
     WriteCall( 0x0056DF29, chCnkPListHook );
     WriteCall( 0x0056DF13, chAttrPListHook );
+
+    mtHookFunc( chSetTextureHookInfo, chSetTexture_p, ___SetTextureHook );
 
     mtHookFunc( ChaoUIElemStartHookInfo , ChaoUIElemStart_p , ChaoUIElemStartHook );
     mtHookFunc( ChaoUIElemStart2HookInfo, ChaoUIElemStart2_p, ChaoUIElemStart2Hook );
