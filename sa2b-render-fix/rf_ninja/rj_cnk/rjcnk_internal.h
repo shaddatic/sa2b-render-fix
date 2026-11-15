@@ -56,11 +56,13 @@ EXTERN_START
 /*
 *   Strip Context Flags
 */
-#define RJD_CSF_USETEX              (1<<(RJD_CSF_SHIFT_CTX+0)) /* strip will use a texture      */
-#define RJD_CSF_USEOFF              (1<<(RJD_CSF_SHIFT_CTX+1)) /* use offset color              */
-#define RJD_CSF_HASUVS              (1<<(RJD_CSF_SHIFT_CTX+2)) /* strip has uv 'UVN/UVH' data   */
-#define RJD_CSF_HASNRM              (1<<(RJD_CSF_SHIFT_CTX+3)) /* strip has normal 'VN' data    */
-#define RJD_CSF_HASCOL              (1<<(RJD_CSF_SHIFT_CTX+4)) /* strip has color 'D8' data     */
+#define RJD_CSF_USEALPHA            (1<<(RJD_CSF_SHIFT_CTX+0)) /* strip uses alpha blending     */
+#define RJD_CSF_USEPUNCH            (1<<(RJD_CSF_SHIFT_CTX+1)) /* strip uses opaque punchthrough */
+#define RJD_CSF_USETEX              (1<<(RJD_CSF_SHIFT_CTX+2)) /* strip will use a texture      */
+#define RJD_CSF_USEOFF              (1<<(RJD_CSF_SHIFT_CTX+3)) /* use offset color              */
+#define RJD_CSF_HASUVS              (1<<(RJD_CSF_SHIFT_CTX+4)) /* strip has uv 'UVN/UVH' data   */
+#define RJD_CSF_HASNRM              (1<<(RJD_CSF_SHIFT_CTX+5)) /* strip has normal 'VN' data    */
+#define RJD_CSF_HASCOL              (1<<(RJD_CSF_SHIFT_CTX+6)) /* strip has color 'D8' data     */
 
 /****** Chunk Vertex (Flags/Type) ***************************************************************/
 /*

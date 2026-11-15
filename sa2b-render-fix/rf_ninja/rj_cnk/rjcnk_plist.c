@@ -53,16 +53,6 @@ BgraToArgb(const NJS_BGRA* restrict pBgra, NJS_ARGB* restrict pArgb)
     pArgb->b = ( (f32)pBgra->b * (1.f/255.f) );
 }
 
-static inline bool
-CheckTrans(const RJS_CNK_STRIP* restrict strip)
-{
-    /*
-    *     We check if either UA or NAT strip flag is enabled and/or if Punchthrough alpha mode
-    *   will be used (as PT is just a cutout opaque draw and not really translucent)
-    */
-    return (strip->flag & RJD_FST_TRANSLUCENT) && !(_nj_control_3d_flag_ & NJD_CONTROL_3D_USE_PUNCHTHROUGH);
-}
-
 /****** Set Strip *******************************************************************************/
 static Sint32
 rjCnkSetBlend(RJS_CNK_STRIP* restrict pStrip, const Sint16* restrict plist)
@@ -239,6 +229,26 @@ rjCnkSetStrip(RJS_CNK_STRIP* restrict pStrip, const Sint16* restrict plist)
     if ( sttype >= NJD_CS_VN )
     {
         pStrip->flag |= ( sttype <= NJD_CS_UVH_VN ) ? RJD_CSF_HASNRM : RJD_CSF_HASCOL;
+    }
+
+    if ( fst & RJD_FST_TRANSLUCENT )
+    {
+        if ( _nj_control_3d_flag_ & NJD_CONTROL_3D_USE_PUNCHTHROUGH )
+        {
+            pStrip->flag |= RJD_CSF_USEPUNCH;
+        }
+        else if ( (fst & RJD_FST_EUA) || ((pStrip->blend & NJD_FBS_MASK) == NJD_FBS_ONE) || ((pStrip->blend & NJD_FBD_MASK) == NJD_FBD_ONE) )
+        {
+            pStrip->flag |= RJD_CSF_USEALPHA;
+        }
+        else if ( (pStrip->flag & RJD_CSF_USETEX) && rjGetTextureSurface(pStrip->texid)->Type == 14 )
+        {
+            pStrip->flag |= RJD_CSF_USEPUNCH;
+        }
+        else // otherwise, use alpha
+        {
+            pStrip->flag |= RJD_CSF_USEALPHA;
+        }
     }
 
     pStrip->striph = p_striph;
@@ -497,33 +507,26 @@ rjCnkStripStartAlpha(const RJS_CNK_STRIP* restrict strip)
 {
     RJ_ALPHA alphamd;
 
-    const i32 bld_src = (strip->blend & NJD_FBS_MASK);
-    const i32 bld_dst = (strip->blend & NJD_FBD_MASK);
+    const i32 fbs = (strip->blend & NJD_FBS_MASK);
+    const i32 fbd = (strip->blend & NJD_FBD_MASK);
 
-    if ( strip->flag & RJD_FST_TRANSLUCENT )
+    if ( strip->flag & RJD_CSF_USEPUNCH )
     {
-        if ( _nj_control_3d_flag_ & NJD_CONTROL_3D_USE_PUNCHTHROUGH )
+        alphamd = RJ_ALPHA_PUNCHTHROUGH;
+    }
+    else if ( strip->flag & RJD_CSF_USEALPHA )
+    {
+        if ( (fbs == NJD_FBS_ONE) || (fbd == NJD_FBD_ONE) )                 
         {
-            alphamd = RJ_ALPHA_PUNCHTHROUGH;
+            alphamd = RJ_ALPHA_TRANSLUCENT;
         }
-        else // not punchthrough
+        else if ( strip->flag & RJD_FST_EUA )
         {
-            if ( (bld_src == NJD_FBS_ONE) || (bld_dst == NJD_FBD_ONE) )                 
-            {
-                alphamd = RJ_ALPHA_TRANSLUCENT;
-            }
-            else if ( strip->flag & RJD_FST_EUA )
-            {
-                alphamd = (strip->flag & NJD_FST_UA) ? RJ_ALPHA_ALPHATEST : RJ_ALPHA_TRANSLUCENT;
-            }
-            else if ( (strip->flag & RJD_CSF_USETEX) && pTexSurface->Type == 14 && !(_nj_curr_ctx_->tspparam & NJD_IGNORETEXALPHA_ON) )
-            {
-                alphamd = RJ_ALPHA_ALPHATEST;
-            }
-            else
-            {
-                alphamd = RJ_ALPHA_TRANSLUCENT;
-            }
+            alphamd = (strip->flag & NJD_FST_UA) ? RJ_ALPHA_ALPHATEST : RJ_ALPHA_TRANSLUCENT;
+        }
+        else // no extended bit, and texture isn't ARGB_1XXX
+        {
+            alphamd = RJ_ALPHA_TRANSLUCENT;
         }
     }
     else // opaque strip
@@ -531,7 +534,7 @@ rjCnkStripStartAlpha(const RJS_CNK_STRIP* restrict strip)
         alphamd = RJ_ALPHA_OPAQUE;
     }
 
-    rjSetAlphaMode(bld_src>>NJD_FBS_SHIFT, bld_dst>>NJD_FBD_SHIFT, alphamd);
+    rjSetAlphaMode(fbs>>NJD_FBS_SHIFT, fbd>>NJD_FBD_SHIFT, alphamd);
 }
 
 static void
@@ -812,16 +815,16 @@ rjCnkStripDrawList(const RJS_CNK_STRIP* restrict strips, const isize nbStrip, co
 
         for ( isize ix_st = 0; ix_st < nbStrip; ++ix_st )
         {
-            const RJS_CNK_STRIP* p_strip = &strips[ix_st];
+            const RJS_CNK_STRIP* strip = &strips[ix_st];
 
-            if ( CheckTrans(p_strip) )
+            if ( strip->flag & RJD_CSF_USEALPHA )
             {
                 continue;
             }
 
             if ( ctxflg & RJD_CXF_BACKFACECULL )
             {
-                if ( p_strip->flag & NJD_FST_DB )
+                if ( strip->flag & NJD_FST_DB )
                 {
                     /*
                     *     These are an optimization. If lighting isn't going to be used, or if
@@ -833,8 +836,8 @@ rjCnkStripDrawList(const RJS_CNK_STRIP* restrict strips, const isize nbStrip, co
                         goto OPAQUE_ONEPASS;
                     }
 
-                    const bool has_color = ( has_vcol || p_strip->flag & RJD_CSF_HASCOL );
-                    const bool has_nrmal = ( has_vnrm || p_strip->flag & RJD_CSF_HASNRM );
+                    const bool has_color = ( has_vcol || strip->flag & RJD_CSF_HASCOL );
+                    const bool has_nrmal = ( has_vnrm || strip->flag & RJD_CSF_HASNRM );
 
                     if ( has_color && (!(ctxflg & RJD_CXF_VND8) || !has_nrmal) )
                     {
@@ -843,18 +846,18 @@ rjCnkStripDrawList(const RJS_CNK_STRIP* restrict strips, const isize nbStrip, co
 
                     // draw two pass
 
-                    rjCnkStripDraw( p_strip, vbuf, (RJD_CSD_NORMAL|RJD_CSD_SKIPEND) & csd_and );
-                    rjCnkStripDraw( p_strip, vbuf, (RJD_CSD_INVERT|RJD_CSD_SKIPMAT) & csd_and );
+                    rjCnkStripDraw( strip, vbuf, (RJD_CSD_NORMAL|RJD_CSD_SKIPEND) & csd_and );
+                    rjCnkStripDraw( strip, vbuf, (RJD_CSD_INVERT|RJD_CSD_SKIPMAT) & csd_and );
                 }
                 else // not double sided
                 {
-                    rjCnkStripDraw( p_strip, vbuf, (RJD_CSD_NORMAL) & csd_and );
+                    rjCnkStripDraw( strip, vbuf, (RJD_CSD_NORMAL) & csd_and );
                 }
             }
             else // no culling / twopass lighting
             {
             OPAQUE_ONEPASS:
-                rjCnkStripDraw( p_strip, vbuf, (RJD_CSD_NORMAL|RJD_CSD_INVERT) & csd_and );
+                rjCnkStripDraw( strip, vbuf, (RJD_CSD_NORMAL|RJD_CSD_INVERT) & csd_and );
             }
         }
     }
@@ -876,14 +879,14 @@ rjCnkStripDrawList(const RJS_CNK_STRIP* restrict strips, const isize nbStrip, co
 
             for ( isize ix_st = 0; ix_st < nbStrip; ++ix_st )
             {
-                const RJS_CNK_STRIP* p_strip = &strips[ix_st];
+                const RJS_CNK_STRIP* strip = &strips[ix_st];
 
-                if ( !CheckTrans(p_strip) || ( do_inv && !(p_strip->flag & NJD_FST_DB) ) )
+                if ( !(strip->flag & RJD_CSF_USEALPHA) || ( do_inv && !(strip->flag & NJD_FST_DB) ) )
                 {
                     continue;
                 }
 
-                rjCnkStripDraw( p_strip, vbuf, csd_on & csd_and );
+                rjCnkStripDraw( strip, vbuf, csd_on & csd_and );
             }
 
             do_inv = !do_inv;
