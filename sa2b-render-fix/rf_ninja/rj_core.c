@@ -281,10 +281,10 @@ rjSetTexture2D(Int clamp)
 static NJS_TEXSURFACE*
 ___rjGetTextureSurface(const NJS_TEXLIST* tls, Int n)
 {
-    const NJS_TEXMANAGE* p_texman = (NJS_TEXMANAGE*) tls->textures[0].texaddr;
+    const NJS_TEXMANAGE* p_texman = (NJS_TEXMANAGE*) tls->textures[n].texaddr;
     const NJS_TEXSYSTEM* p_texsys = p_texman->texsys;
 
-    return (NJS_TEXSURFACE*) p_texsys->texsurface.pSurface;
+    return (NJS_TEXSURFACE*) &p_texsys->texsurface;
 }
 
 NJS_TEXSURFACE*
