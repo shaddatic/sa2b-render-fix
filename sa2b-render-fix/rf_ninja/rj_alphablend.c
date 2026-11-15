@@ -116,7 +116,7 @@ ___SetAlphaMode_Punchthrough(void)
     if ( _rj_alpha_mode_ != RJ_ALPHA_PUNCHTHROUGH )
     {
         const RFRS_CMPMD func = RFRS_CMPMD_GTR;
-        const Sint32     ref  = 64;
+        const Sint32     ref  = 127;
 
         RF_MagicSetAlphaTestEnable(true);
         RF_MagicSetAlphaTestFunc(func);
