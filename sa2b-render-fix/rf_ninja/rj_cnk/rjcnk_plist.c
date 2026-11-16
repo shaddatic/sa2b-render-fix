@@ -53,6 +53,39 @@ BgraToArgb(const NJS_BGRA* restrict pBgra, NJS_ARGB* restrict pArgb)
     pArgb->b = ( (f32)pBgra->b * (1.f/255.f) );
 }
 
+static inline bool
+CheckAlpha(const RJS_CNK_STRIP* restrict pStrip)
+{
+    if ( (pStrip->flag & RJD_FST_EUA) || !(pStrip->flag & RJD_CSF_USETEX) )
+    {
+        return true;
+    }
+
+    if ( ((pStrip->blend & NJD_FBS_MASK) == NJD_FBS_ONE)
+    ||   ((pStrip->blend & NJD_FBD_MASK) == NJD_FBD_ONE) )
+    {
+        return true;
+    }
+
+    if ( _rj_cnk_context_.valpha )
+    {
+        return true;
+    }
+
+    if ( _nj_control_3d_flag_ & NJD_CONTROL_3D_CONSTANT_MATERIAL )
+    {
+        return _nj_constant_material_.a < 1.f;
+    }
+    else if ( _nj_control_3d_flag_ & NJD_CONTROL_3D_OFFSET_MATERIAL )
+    {
+        const f32 diff_a = (f32)pStrip->mats[RJ_CMC_DIFF].a / 255.f;
+
+        return (diff_a + _nj_constant_material_.a) < 1.f;
+    }
+
+    return pStrip->mats[RJ_CMC_DIFF].a != 0xFF;
+}
+
 /****** Set Strip *******************************************************************************/
 static Sint32
 rjCnkSetBlend(RJS_CNK_STRIP* restrict pStrip, const Sint16* restrict plist)
@@ -237,11 +270,11 @@ rjCnkSetStrip(RJS_CNK_STRIP* restrict pStrip, const Sint16* restrict plist)
         {
             pStrip->flag |= RJD_CSF_USEPUNCH;
         }
-        else if ( (fst & RJD_FST_EUA) || ((pStrip->blend & NJD_FBS_MASK) == NJD_FBS_ONE) || ((pStrip->blend & NJD_FBD_MASK) == NJD_FBD_ONE) )
+        else if ( CheckAlpha(pStrip) )
         {
             pStrip->flag |= RJD_CSF_USEALPHA;
         }
-        else if ( (pStrip->flag & RJD_CSF_USETEX) && rjGetTextureSurface(pStrip->texid)->Type == 14 )
+        else if ( rjGetTextureSurface(pStrip->texid)->Type == 14 )
         {
             pStrip->flag |= RJD_CSF_USEPUNCH;
         }
@@ -516,7 +549,7 @@ rjCnkStripStartAlpha(const RJS_CNK_STRIP* restrict strip)
     }
     else if ( strip->flag & RJD_CSF_USEALPHA )
     {
-        if ( (fbs == NJD_FBS_ONE) || (fbd == NJD_FBD_ONE) )                 
+        if ( (fbs == NJD_FBS_ONE) || (fbd == NJD_FBD_ONE) )
         {
             alphamd = RJ_ALPHA_TRANSLUCENT;
         }
