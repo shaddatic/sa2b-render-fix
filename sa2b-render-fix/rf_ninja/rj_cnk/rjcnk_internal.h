@@ -148,7 +148,8 @@ typedef struct rjcnkctx
     Sint32          func;           /* draw function                                            */
     Uint16          flag;           /* context flags                                            */
     Uint16          vattr;          /* vertex attributes                                        */
-    Uint16          vnd8;           /* use vnd8 color calculations (color/128)                  */
+    Uint8           vnd8;           /* use vnd8 color calculations (color/128)                  */
+    Uint8           valpha;         /* has vertex color, and alpha is not 1                     */
     Sint16          spec;           /* specular mode                                            */
     Sint16          cull;           /* last culling mode                                        */
     Sint16          texid;          /* last texture id                                          */

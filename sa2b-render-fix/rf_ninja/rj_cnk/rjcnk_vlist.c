@@ -334,11 +334,20 @@ rjCnkVertexD8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict vb
     /** Populate vertex buffer **/
     RJS_VERTEX_BUF* restrict p_vbuf = vbuf;
 
+    bool valpha = false;
+
     for (int i = 0; i < nb_vertex; ++i, ++p_vertex, ++p_vbuf)
     {
         rjCnkGetVlistPos(&p_vbuf->pos, &p_vertex->pos);
         rjCnkGetVlistCol(&p_vbuf->col, &p_vertex->col);
+
+        if ( p_vertex->col.a < 0xFF )
+        {
+            valpha = true;
+        }
     }
+
+    _rj_cnk_context_.valpha = valpha;
 }
 
 static void
@@ -370,14 +379,23 @@ rjCnkVertexVND8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict 
     /** Populate vertex buffer **/
     RJS_VERTEX_BUF* restrict p_vbuf = vbuf;
 
+    bool valpha = false;
+
     for (int i = 0; i < nb_vertex; ++i, ++p_vertex, ++p_vbuf)
     {
         rjCnkGetVlistPos(&p_vbuf->pos, &p_vertex->pos);
         rjCnkGetVlistNrm(&p_vbuf->nrm, &p_vertex->nrm);
         rjCnkGetVlistCol(&p_vbuf->col, &p_vertex->col);
 
+        if ( p_vertex->col.a != 0x80 )
+        {
+            valpha = true;
+        }
+
         rjCnkVertexCalculateIntensity(p_vbuf);
     }
+
+    _rj_cnk_context_.valpha = valpha;
 }
 
 static void
@@ -390,12 +408,21 @@ rjCnkVertexD8S8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict 
     /** Populate vertex buffer **/
     RJS_VERTEX_BUF* restrict p_vbuf = vbuf;
 
+    bool valpha = false;
+
     for (int i = 0; i < nb_vertex; ++i, ++p_vertex, ++p_vbuf)
     {
         rjCnkGetVlistPos(&p_vbuf->pos, &p_vertex->pos);
         rjCnkGetVlistCol(&p_vbuf->col, &p_vertex->col);
         rjCnkGetVlistSpc(&p_vbuf->spc, &p_vertex->spc);
+
+        if ( p_vertex->col.a < 0xFF )
+        {
+            valpha = true;
+        }
     }
+
+    _rj_cnk_context_.valpha = valpha;
 }
 
 static void
@@ -431,6 +458,8 @@ rjCnkVertexVNXD8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict
     /** Populate vertex buffer **/
     RJS_VERTEX_BUF* restrict p_vbuf = vbuf;
 
+    bool valpha = false;
+
     for (int i = 0; i < nb_vertex; ++i, ++p_vertex, ++p_vbuf)
     {
         NJS_VECTOR vect;
@@ -441,8 +470,15 @@ rjCnkVertexVNXD8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict
         rjCnkGetVlistNrm(&p_vbuf->nrm, &vect);
         rjCnkGetVlistCol(&p_vbuf->col, &p_vertex->col);
 
+        if ( p_vertex->col.a < 0xFF )
+        {
+            valpha = true;
+        }
+
         rjCnkVertexCalculateIntensity(p_vbuf);
     }
+
+    _rj_cnk_context_.valpha = valpha;
 }
 
 static void
@@ -614,6 +650,8 @@ rjCnkVertexNFD8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict 
 
     /** Populate vertex buffer **/
 
+    bool valpha = false;
+
     for (int i = 0; i < nb_vertex; ++i)
     {
         NJS_POINT3 pos;
@@ -648,12 +686,19 @@ rjCnkVertexNFD8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict 
                 p_vbuf->pos.z += pos.z;
 
                 rjCnkGetVlistCol(&p_vbuf->col, &p_vertex->col); // read color only for end verteces
+
+                if ( p_vertex->col.a < 0xFF )
+                {
+                    valpha = true;
+                }
                 break;
             }
         }
 
         ++p_vertex;
     }
+
+    _rj_cnk_context_.valpha = valpha;
 }
 
 static void
@@ -978,8 +1023,9 @@ rjCnkVList(const Sint32* restrict pVList, RJS_VERTEX_BUF* restrict vbuf)
         RJS_VERTEX_BUF* restrict p_vbuf = &vbuf[ p_vhead->indexoffset ];
 
         // Set vertex attrs and buffer
-        _rj_cnk_context_.vattr = (p_vfunc->vattr & vattr_and); // excludes VND8 flag
-        _rj_cnk_context_.vnd8  = (p_vfunc->vattr & RJD_CVF_VND8);
+        _rj_cnk_context_.vattr  = (p_vfunc->vattr & vattr_and); // excludes VND8 flag
+        _rj_cnk_context_.vnd8   = (p_vfunc->vattr & RJD_CVF_VND8);
+        _rj_cnk_context_.valpha = false;
 
         p_vfunc->fnVlist(p_vhead, p_vbuf);
 
