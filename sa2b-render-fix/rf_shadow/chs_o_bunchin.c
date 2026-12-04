@@ -23,6 +23,15 @@
 /****** Self ************************************************************************************/
 #include <rf_shadow/chs_internal.h> /* parent & siblings                                        */
 
+#define GET_BUNCHINWK(tp_)      (BUNCHIN_WORK*)(tp_)->mwp
+
+typedef struct // mwp
+{
+    f32  height;
+    byte pad[148];
+}
+BUNCHIN_WORK;
+
 /********************************/
 /*  Source                      */
 /********************************/
@@ -30,14 +39,14 @@
 void
 ObjectBunchinShadow(task* tp)
 {
-    taskwk*   const twp = tp->twp;
-    motionwk* const mwp = tp->mwp;
+    const taskwk*       const twp = tp->twp;
+    const BUNCHIN_WORK* const bwp = GET_BUNCHINWK(tp);
 
     OnControl3D(NJD_CONTROL_3D_SHADOW|NJD_CONTROL_3D_TRANS_MODIFIER);
 
     njPushMatrixEx();
     {
-        f32 scl_y = mwp->work.f * 0.5f;
+        f32 scl_y = bwp->height * 0.5f;
 
         if (scl_y > 100.0f)
         {
