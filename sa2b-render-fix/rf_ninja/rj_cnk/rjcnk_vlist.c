@@ -22,6 +22,8 @@
 #define INVSQR(x)               ((1.f/x) * (1.f/x))
 #define SQR(x)                  ((x) * (x))
 
+#define VALPHA_CUTOFF           (0xFF)
+
 /************************/
 /*  Structures          */
 /************************/
@@ -341,7 +343,7 @@ rjCnkVertexD8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict vb
         rjCnkGetVlistPos(&p_vbuf->pos, &p_vertex->pos);
         rjCnkGetVlistCol(&p_vbuf->col, &p_vertex->col);
 
-        if ( p_vertex->col.a < 0xFF )
+        if ( p_vertex->col.a < VALPHA_CUTOFF )
         {
             valpha = true;
         }
@@ -416,7 +418,7 @@ rjCnkVertexD8S8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict 
         rjCnkGetVlistCol(&p_vbuf->col, &p_vertex->col);
         rjCnkGetVlistSpc(&p_vbuf->spc, &p_vertex->spc);
 
-        if ( p_vertex->col.a < 0xFF )
+        if ( p_vertex->col.a < VALPHA_CUTOFF )
         {
             valpha = true;
         }
@@ -687,7 +689,7 @@ rjCnkVertexNFD8(const CNK_VERTEX_HEAD* restrict vhead, RJS_VERTEX_BUF* restrict 
 
                 rjCnkGetVlistCol(&p_vbuf->col, &p_vertex->col); // read color only for end verteces
 
-                if ( p_vertex->col.a < 0xFF )
+                if ( p_vertex->col.a < VALPHA_CUTOFF )
                 {
                     valpha = true;
                 }

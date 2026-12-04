@@ -53,6 +53,85 @@ BgraToArgb(const NJS_BGRA* restrict pBgra, NJS_ARGB* restrict pArgb)
     pArgb->b = ( (f32)pBgra->b * (1.f/255.f) );
 }
 
+bool
+CheckPolyVertexAlpha(const CNK_STRIP_HEAD* restrict striph)
+{
+    i32  index_off;
+
+    switch ( striph->head )
+    {
+        case NJD_CS: case NJD_CS_2: default:
+        {
+            index_off = 1; // index
+            break;
+        }
+        case NJD_CS_UVN: case NJD_CS_UVH:
+        {
+            index_off = 3; // index, d1, d2
+            break;
+        }
+        case NJD_CS_VN:
+        {
+            index_off = 4; // index, d1, d2, d3
+            break;
+        }
+        case NJD_CS_UVN_VN: case NJD_CS_UVH_VN:
+        {
+            index_off = 6; // index, d1, d2, d3, d4, d5
+            break;
+        }
+        case NJD_CS_D8:
+        {
+            index_off = 3; // index, d1, d2
+            break;
+        }
+        case NJD_CS_UVN_D8: case NJD_CS_UVH_D8:
+        {
+            index_off = 5; // index, d1, d2, d3, d4
+            break;
+        }
+        case NJD_CS_UVN2: case NJD_CS_UVH2: 
+        {
+            index_off = 5; // index, d1, d2, d3, d4
+            break;
+        }
+    }
+
+    i32 ufo_off = striph->ufo;
+
+    const RJS_VERTEX_BUF* restrict vbuf = _nj_vertex_buf_;
+
+    const nb_strip = striph->nbstrip;
+
+    const Uint16* index = (Uint16*) striph->d;
+
+    for ( isize i = 0; i < nb_strip; ++i )
+    {
+        CNK_STRIP* st = (CNK_STRIP*) index;
+
+        const isize len = st->len;
+
+        index += 1;
+
+        for ( isize ix_st = 0; ix_st < len; ++ix_st )
+        {
+            if ( vbuf[*index].col.a < 0xFF )
+            {
+                return true;
+            }
+
+            if ( ix_st )
+            {
+                index += ufo_off;
+            }
+
+            index += index_off;
+        }
+    }
+
+    return false;
+}
+
 static inline bool
 CheckAlpha(const RJS_CNK_STRIP* restrict pStrip)
 {
@@ -67,23 +146,34 @@ CheckAlpha(const RJS_CNK_STRIP* restrict pStrip)
         return true;
     }
 
-    if ( _rj_cnk_context_.valpha )
-    {
-        return true;
-    }
-
     if ( _nj_control_3d_flag_ & NJD_CONTROL_3D_CONSTANT_MATERIAL )
     {
-        return _nj_constant_material_.a < 1.f;
+        if ( _nj_constant_material_.a < 1.f )
+        {
+            return true;
+        }
     }
     else if ( _nj_control_3d_flag_ & NJD_CONTROL_3D_OFFSET_MATERIAL )
     {
         const f32 diff_a = (f32)pStrip->mats[RJ_CMC_DIFF].a / 255.f;
 
-        return (diff_a + _nj_constant_material_.a) < 1.f;
+        if ( (diff_a + _nj_constant_material_.a) < 1.f )
+        {
+            return true;
+        }
     }
 
-    return pStrip->mats[RJ_CMC_DIFF].a != 0xFF;
+    if ( pStrip->mats[RJ_CMC_DIFF].a != 0xFF )
+    {
+        return true;
+    }
+
+    if ( _rj_cnk_context_.valpha && CheckPolyVertexAlpha(pStrip->striph) )
+    {
+        return true;
+    }
+
+    return false;
 }
 
 /****** Set Strip *******************************************************************************/
@@ -676,7 +766,7 @@ rjCnkExecPlist(const Sint16* restrict pPList, RJS_CNK_STRIP* pOutStrips)
             }
 
             // trilinear multi-pass clipping
-            if ( p_stentry->flag & (NJD_FST_UA|RJD_FST_EUA) && p_stentry->tiny.filter >= CNK_FILTER_TRILINEAR_A )
+            if ( p_stentry->flag & RJD_FST_TRANSLUCENT && p_stentry->tiny.filter >= CNK_FILTER_TRILINEAR_A )
             {
                 // clip everything except the 3rd pass. This clip includes opaque strips, as
                 // the second pass uses transparency (and that isn't the 3rd pass, so clip)
