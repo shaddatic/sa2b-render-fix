@@ -27,31 +27,55 @@
 #include <rf_shadow/chs_internal.h> /* parent & siblings                                        */
 
 /********************************/
+/*  Game Refs                   */
+/********************************/
+/****** Displayers ******************************************************************************/
+#define scale_goalring              DATA_REF(NJS_VECTOR, 0x00B526A4)
+
+/********************************/
 /*  Source                      */
 /********************************/
 /****** Displayers ******************************************************************************/
 void
 ObjectGoalRingShadow(task* tp)
 {
-    taskwk* const twp = tp->twp;
+    const taskwk* twp = tp->twp;
 
-    /** Is not a Chao **/
-    if (twp->ang.x % 3 != 1)
+    // this function doesn't set trans modifier, that is a vanilla bug
+
+    if ( (twp->ang.x % 3) == 1 )
     {
-        OnControl3D(NJD_CONTROL_3D_SHADOW|NJD_CONTROL_3D_TRANS_MODIFIER);
-
-        njPushMatrixEx();
-        {
-            njTranslateV(NULL, &twp->pos);
-            njRotateY(NULL, twp->ang.y);
-            njScale(NULL, 30.0f, 5.0f, 10.0f);
-
-            njCnkModDrawModel( object_shadow->model );
-        }
-        njPopMatrixEx();
-
-        OffControl3D(NJD_CONTROL_3D_SHADOW|NJD_CONTROL_3D_TRANS_MODIFIER);
+        return; // is lost chao
     }
+
+    njPushMatrixEx();
+    {
+        njTranslateV( NULL, &twp->pos );
+        njRotateY(    NULL, twp->ang.y );
+
+        // goal ring hit, shrink xz over 1 second
+        if ( twp->smode )
+        {
+            f32 sclxz = 1.f - ( (f32)twp->wtimer / 60.f );
+
+            sclxz = NJM_MAX(0.f, sclxz);
+
+            njScale( NULL, sclxz, 1.f, sclxz );
+        }
+
+        njScaleEx( &scale_goalring );
+
+        // increase radius to match scale
+        const f32 rold = object_shadow->model->r;
+
+        object_shadow->model->r *= 35.f;
+
+        njCnkModDrawModel( object_shadow->model );
+
+        // restore original radius
+        object_shadow->model->r = rold;
+    }
+    njPopMatrixEx();
 }
 
 /****** Init ************************************************************************************/
