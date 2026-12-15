@@ -133,7 +133,7 @@ CheckPolyVertexAlpha(const CNK_STRIP_HEAD* restrict striph)
 }
 
 static inline bool
-CheckAlpha(const RJS_CNK_STRIP* restrict pStrip)
+CheckNoOpaquePunch(const RJS_CNK_STRIP* restrict pStrip)
 {
     if ( (pStrip->flag & RJD_FST_EUA) || !(pStrip->flag & RJD_CSF_USETEX) )
     {
@@ -360,7 +360,7 @@ rjCnkSetStrip(RJS_CNK_STRIP* restrict pStrip, const Sint16* restrict plist)
         {
             pStrip->flag |= RJD_CSF_USEPUNCH;
         }
-        else if ( CheckAlpha(pStrip) )
+        else if ( CheckNoOpaquePunch(pStrip) )
         {
             pStrip->flag |= RJD_CSF_USEALPHA;
         }
