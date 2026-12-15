@@ -109,9 +109,9 @@ CheckPolyVertexAlpha(const CNK_STRIP_HEAD* restrict striph)
     {
         CNK_STRIP* st = (CNK_STRIP*) index;
 
-        const isize len = st->len;
+        const isize len = ABS(st->len);
 
-        index += 1;
+        index = (Uint16*) st->d;
 
         for ( isize ix_st = 0; ix_st < len; ++ix_st )
         {
