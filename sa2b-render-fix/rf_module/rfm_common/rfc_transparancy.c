@@ -160,12 +160,13 @@ RFC_TransparancyInit(void)
 
     /** Enemy chaos transparancy fix **/
     {
-        CnkMaterialFlagOn(0x01470D58, 0, NJD_FST_UA | NJD_FST_DB);
-        CnkMaterialFlagOn(0x01481448, 0, NJD_FST_UA | NJD_FST_DB);
-        CnkMaterialFlagOn(0x0147A608, 0, NJD_FST_UA | NJD_FST_DB);
-        CnkMaterialFlagOn(0x014869A0, 0, NJD_FST_UA | NJD_FST_DB);
-        CnkMaterialFlagOn(0x01476D78, 0, NJD_FST_UA | NJD_FST_DB);
-        CnkMaterialFlagOn(0x0148BE88, 0, NJD_FST_UA | NJD_FST_DB);
+        // set transparency, doublesided, and force Z test
+        CnkMaterialFlagOn(0x01470D58, 0, NJD_FST_UA|NJD_FST_DB|RJD_FST_EUA);
+        CnkMaterialFlagOn(0x01481448, 0, NJD_FST_UA|NJD_FST_DB|RJD_FST_EUA);
+        CnkMaterialFlagOn(0x0147A608, 0, NJD_FST_UA|NJD_FST_DB|RJD_FST_EUA);
+        CnkMaterialFlagOn(0x014869A0, 0, NJD_FST_UA|NJD_FST_DB|RJD_FST_EUA);
+        CnkMaterialFlagOn(0x01476D78, 0, NJD_FST_UA|NJD_FST_DB|RJD_FST_EUA);
+        CnkMaterialFlagOn(0x0148BE88, 0, NJD_FST_UA|NJD_FST_DB|RJD_FST_EUA);
 
         /** They won't draw correctly unless we set it to use disp_sort **/
 
